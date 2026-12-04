@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="ui-ver" content="20261204e">
+<meta name="ui-ver" content="20261204f">
 <!-- 前端版本标记：出现新功能时修改 content，页面检测到不一致会提示刷新 -->
 
 <title>售后替代料查找 · PDM 自动版</title>
@@ -878,6 +878,40 @@ checkHealth();
 // URL 带参：?code=xxx 自动填
 var m = location.search.match(/[?&]code=([^&]+)/);
 if (m){ input.value = decodeURIComponent(m[1]); }
+
+// URL 带参：?task=任务ID 自动加载任务（飞书助手在多下阶时给出此链接）。
+// need_choice → 弹出下阶选择窗口；done → 直接展示结果；其他状态 → 继续轮询。
+var tm = location.search.match(/[?&]task=([^&]+)/);
+if (tm){
+  var loadTid = decodeURIComponent(tm[1]);
+  input.value = "";
+  sText.textContent = "正在载入任务…";
+  fetch(API + "/api/task/" + encodeURIComponent(loadTid), {cache:"no-store"})
+    .then(function(r){ return r.json(); })
+    .then(function(t){
+      if (!t || !t.id){ showAlert(alertErr, "任务不存在或已过期（bot 重启后任务会清空）。请在上方重新输入料号查询。"); return; }
+      if (t.code){ input.value = t.code; }
+      if (t.status === "need_choice"){
+        state.last = t;
+        renderHwChoice(t);
+        setStatus("warn", "请选择下阶料号");
+      } else if (t.status === "done"){
+        state.last = t;
+        renderResult(t);
+        saveHist(t);
+        setStatus("on", "已连接 PDM · 就绪");
+      } else if (t.status === "queued" || t.status === "running" || t.status === "continuing"){
+        state.running = true; btnGo.disabled = true;
+        setStatus("on", "查找进行中…");
+        pollTask(loadTid);
+      } else {
+        renderResult(t);
+      }
+    })
+    .catch(function(){
+      showAlert(alertWarn, "载入任务失败，请确认后端地址是否正确，或在上方重新输入料号查询。");
+    });
+}
 })();
 </script>
 </body>
