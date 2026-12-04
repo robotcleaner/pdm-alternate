@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="ui-ver" content="20261204d">
+<meta name="ui-ver" content="20261204e">
 <!-- 前端版本标记：出现新功能时修改 content，页面检测到不一致会提示刷新 -->
 
 <title>售后替代料查找 · PDM 自动版</title>
@@ -561,41 +561,40 @@ function renderResult(t){
     html += '</div>';
   }
 
-  // 替代料表
-  var ms = t.matches || [];
-  var qs = (t.candidates || []).filter(function(c){
-    return !ms.some(function(m){ return m.code === c.code; });
-  });
+  // 替代料表 —— 展示全部候选，避免名称差异大的料号被漏掉
+  // （旧版只显示"名称一致/待确认"，把"名称不同"的隐藏，导致一字之差的替代料漏掉）
+  var cands = (t.candidates || []).slice();
+  if (!cands.length && (t.matches || []).length) cands = t.matches.slice();
+  function _rank(c){ return c.match === true ? 0 : (c.match === false ? 2 : 1); }
+  cands.sort(function(a,b){ return _rank(a) - _rank(b); });
+  var okN  = cands.filter(function(c){ return c.match === true; }).length;
+  var midN = cands.filter(function(c){ return c.match !== true && c.match !== false; }).length;
+  var lowN = cands.filter(function(c){ return c.match === false; }).length;
 
-  if (ms.length){
+  if (cands.length){
     resCnt.style.display = "";
-    var okN = ms.filter(function(m){ return m.match === true; }).length;
-    resCnt.textContent = okN ? (okN + " 个名称一致") : (ms.length + " 个待确认");
+    var cnt = [];
+    if (okN)  cnt.push(okN + " 个名称一致");
+    if (midN) cnt.push(midN + " 个待确认");
+    if (lowN) cnt.push(lowN + " 个名称不同·供参考");
+    resCnt.textContent = cnt.join(" · ");
     html += '<div class="card" style="padding:6px 8px 2px">';
     html += '<table class="res-t"><thead><tr><th>料号</th><th>中文名称</th><th>匹配</th><th></th></tr></thead><tbody>';
-    ms.forEach(function(c){
+    cands.forEach(function(c){
       var badge = c.match === true
         ? '<span class="badge y">✓ 名称一致</span>'
-        : '<span class="badge q">待确认</span>';
+        : (c.match === false
+            ? '<span class="badge n" title="名称与基准差异较大，可能一字之差，也可能无关，请人工判断">名称不同·供参考</span>'
+            : '<span class="badge q">待确认</span>');
       html += '<tr><td class="c">' + esc(c.code) + '</td>'
            +  '<td class="n">' + (esc(c.name) || '<span class="mono-sm">未识别</span>') + '</td>'
            +  '<td>' + badge + '</td>'
            +  '<td style="text-align:right"><button class="copy-btn" data-copy="' + esc(c.code) + '">复制</button></td></tr>';
     });
     html += '</tbody></table></div>';
-  } else if (qs.length){
-    resCnt.style.display = "";
-    resCnt.textContent = qs.length + " 个候选";
-    html += '<div class="alert i on" style="margin-bottom:10px">下面 <b>' + qs.length + '</b> 个料号是 2002/2001 开头的候选，但名称没能自动比对（名称未识别或与基准不一致），请人工确认。</div>';
-    html += '<div class="card" style="padding:6px 8px 2px">';
-    html += '<table class="res-t"><thead><tr><th>料号</th><th>中文名称</th><th>匹配</th><th></th></tr></thead><tbody>';
-    qs.forEach(function(c){
-      html += '<tr><td class="c">' + esc(c.code) + '</td>'
-           +  '<td class="n">' + (esc(c.name) || '<span class="mono-sm">未识别</span>') + '</td>'
-           +  '<td><span class="badge q">待确认</span></td>'
-           +  '<td style="text-align:right"><button class="copy-btn" data-copy="' + esc(c.code) + '">复制</button></td></tr>';
-    });
-    html += '</tbody></table></div>';
+    if (lowN){
+      html += '<div class="alert i on" style="margin:8px 0 2px">标为「名称不同·供参考」的料号与基准名称有差异（如「抹布盘」vs「抹布架」，可能只是命名差异），为避免漏料一律列出，请人工判断是否替代料。</div>';
+    }
   } else {
     html += '<div class="alert w on">没有找到 2002/2001 开头的替代料。可能是该硬件料号没有其它售后件引用，建议人工在 PDM 确认。</div>';
   }
@@ -809,8 +808,10 @@ $("#btnExport").onclick = function(){
   var t = state.last;
   if (!t) return;
   var rows = [["料号", "中文名称", "匹配", "硬件料号", "售后料号"]];
-  (t.matches || []).forEach(function(c){
-    rows.push([c.code, c.name || "", c.match === true ? "名称一致" : "待确认", t.hw, t.code]);
+  var exp = (t.candidates || []).length ? (t.candidates || []) : (t.matches || []);
+  exp.forEach(function(c){
+    var tag = c.match === true ? "名称一致" : (c.match === false ? "名称不同·供参考" : "待确认");
+    rows.push([c.code, c.name || "", tag, t.hw, t.code]);
   });
   var csv = "\ufeff" + rows.map(function(r){
     return r.map(function(x){ return '"' + String(x).replace(/"/g, '""') + '"'; }).join(",");
