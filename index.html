@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="ui-ver" content="20261204c">
+<meta name="ui-ver" content="20261204d">
 <!-- 前端版本标记：出现新功能时修改 content，页面检测到不一致会提示刷新 -->
 
 <title>售后替代料查找 · PDM 自动版</title>
@@ -283,9 +283,19 @@ footer{margin-top:36px;font-size:11.5px;color:var(--ink3);text-align:center;line
 /* ============ 配置 ============ */
 // 页面由脚本托管时（同源）直接用当前地址，端口多少都行；也可用 ?api=http://ip:端口 指定
 var API = (function(){
+  // 优先级：?api= 参数 > 本地保存的地址 > 同源（bot 托管时）> 本机默认
   var m = location.search.match(/[?&]api=([^&]+)/);
-  if (m) return decodeURIComponent(m[1]).replace(/\/$/, "");
-  if (location.protocol.indexOf("http") === 0) return location.origin;
+  if (m){
+    var a = decodeURIComponent(m[1]).replace(/\/$/, "");
+    try{ localStorage.setItem("pdm_api", a); }catch(e){}
+    return a;
+  }
+  try{
+    var saved = localStorage.getItem("pdm_api");
+    if (saved) return saved.replace(/\/$/, "");
+  }catch(e){}
+  var host = location.hostname || "";
+  if (location.protocol.indexOf("http") === 0 && host.indexOf("github.io") < 0) return location.origin;
   return "http://127.0.0.1:8848";
 })();
 
@@ -378,6 +388,22 @@ function setStatus(kind, text, actLabel, actFn){
   sAct.style.display = actLabel ? "inline" : "none";
   sAct.textContent = actLabel || "";
   sAct.onclick = actFn || null;
+}
+
+/* 设置后端地址：GitHub Pages 等外部托管时，指向 bot 电脑的公网/局域网地址 */
+function askApi(){
+  var v = prompt("请输入自动化脚本（bot）的后端地址。\n"
+    + "例如：https://xxxx.cpolar.cn 或 http://192.168.x.x:8848\n"
+    + "（地址由运行 启动.bat 的那台电脑提供）", API);
+  if (v == null) return;
+  v = v.trim().replace(/\/+$/, "");
+  if (!v) return;
+  if (!/^https?:\/\//i.test(v)) v = "https://" + v;
+  API = v;
+  try{ localStorage.setItem("pdm_api", API); }catch(e){}
+  toast("后端地址已保存：" + API);
+  setStatus("warn", "正在重新检测…");
+  checkHealth();
 }
 
 /* ============ 进度条 ============ */
@@ -642,7 +668,7 @@ function pollTask(tid){
     setTimeout(function(){ pollTask(tid); }, 1200);
   }).catch(function(){
     finishRun();
-    setStatus("err", "与脚本的连接中断");
+    setStatus("err", "与脚本的连接中断", "设置后端地址", askApi);
     showAlert(alertWarn, '<b>连不上自动化脚本。</b>请确认那台电脑上的服务还在运行，然后刷新本页。');
   });
 }
@@ -682,9 +708,9 @@ function start(){
     pollTask(d.id);
   }).catch(function(e){
     state.running = false; btnGo.disabled = false; btnGo.textContent = "开始查找";
-    setStatus("err", "脚本未连接");
-    showAlert(alertWarn, '<b>连不上自动化脚本。</b><br>请在这台电脑上双击 <code>启动.bat</code>，'
-      + '等 Edge 窗口出现后再点「开始查找」。');
+    setStatus("err", "脚本未连接", "设置后端地址", askApi);
+    showAlert(alertWarn, '<b>连不上自动化脚本。</b><br>本机使用：双击 <code>启动.bat</code> 后刷新本页。<br>'
+      + '外地使用：点右上角「设置后端地址」，填写 bot 电脑的公网地址（如 <code>https://xxxx.cpolar.cn</code>）。');
   });
 }
 
@@ -710,8 +736,9 @@ function checkHealth(){
     }
   }).catch(function(){
     state.connected = false;
-    setStatus("err", "脚本未启动");
-    showAlert(alertWarn, '<b>自动化脚本没在运行。</b>双击 <code>启动.bat</code> 后再刷新本页。');
+    setStatus("err", "脚本未连接", "设置后端地址", askApi);
+    showAlert(alertWarn, '<b>连不上自动化脚本。</b><br>本机使用：双击 <code>启动.bat</code> 后刷新本页。<br>'
+      + '外地使用：点右上角「设置后端地址」，填写 bot 电脑的公网地址（如 <code>https://xxxx.cpolar.cn</code>）。');
   });
 }
 
