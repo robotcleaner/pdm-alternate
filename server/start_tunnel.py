@@ -38,8 +38,10 @@ def main() -> int:
         "ssh",
         "-o", "StrictHostKeyChecking=no",
         "-o", "UserKnownHostsFile=NUL",
-        "-o", "ServerAliveInterval=30",
-        "-o", "ServerAliveCountMax=3",
+        "-o", "ServerAliveInterval=15",
+        "-o", "ServerAliveCountMax=10",
+        "-o", "TCPKeepAlive=yes",
+        "-o", "ExitOnForwardFailure=yes",
         "-R", "80:127.0.0.1:8848",
         "nokey@localhost.run",
     ]
