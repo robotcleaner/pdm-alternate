@@ -61,6 +61,9 @@ CFG = load_cfg()
 PDM_HOST = os.environ.get("PDM_HOST") or CFG.get("pdm_host") or "pdm.dreame.tech"
 PDM_USER = os.environ.get("PDM_USER") or CFG.get("pdm_user") or ""
 PDM_PASS = os.environ.get("PDM_PASS") or CFG.get("pdm_pass") or ""
+# 公网隧道访问口令：设置后，所有请求必须带 ?key=... 或已保存的 cookie。
+# 本地/内网同事也用带 key 的链接即可；config.json 不会上传 GitHub。
+ACCESS_KEY = os.environ.get("PDM_ACCESS_KEY") or CFG.get("access_key") or ""
 # Edge 的「HTTPS 自动升级」会把 http 强制跳到 https，而 PDM 只开了 80，
 # 结果就是 ERR_BLOCKED_BY_CLIENT，必须关掉这几个特性
 EDGE_ARGS = ["--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,HttpsFirstModeV2"]
@@ -532,6 +535,24 @@ def worker():
 # ---------------------------------------------------------------- API
 app = FastAPI(title="PDM 替代料自动化")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+
+@app.middleware("http")
+async def access_guard(request, call_next):
+    """公网访问口令：第一次用 ?key= 打开页面，之后靠 cookie 复用。"""
+    if not ACCESS_KEY:
+        return await call_next(request)
+    key = request.query_params.get("key") or request.cookies.get("pdm_key") or ""
+    if key != ACCESS_KEY:
+        return JSONResponse(
+            {"error": "需要访问口令，请在链接后加 ?key=你的口令"}, status_code=401)
+    resp = await call_next(request)
+    # 只在第一次带 key 访问首页时写入 cookie；HTTPS 隧道下加 Secure。
+    if request.url.path == "/" and request.query_params.get("key"):
+        resp.set_cookie("pdm_key", ACCESS_KEY, max_age=60 * 60 * 24 * 30,
+                        httponly=True, samesite="lax",
+                        secure=(request.url.scheme == "https"))
+    return resp
 
 
 @app.get("/api/health")
