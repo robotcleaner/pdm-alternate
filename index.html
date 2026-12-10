@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="ui-ver" content="20261204f">
+<meta name="ui-ver" content="20261210a">
 <!-- 前端版本标记：出现新功能时修改 content，页面检测到不一致会提示刷新 -->
 
 <title>售后替代料查找 · PDM 自动版</title>
@@ -222,7 +222,7 @@ footer{margin-top:36px;font-size:11.5px;color:var(--ink3);text-align:center;line
   </div>
 
   <footer>
-    所有操作都在维护人电脑上通过已登录的 PDM 会话完成 · 账号密码不会被保存或上传 · 结果以 PDM 实际库存为准
+    所有操作都在维护人电脑上通过已登录的 PDM 会话完成 · 账号密码仅在维护人电脑本地配置，不会上传到网页或仓库
   </footer>
 </div>
 
@@ -239,7 +239,7 @@ footer{margin-top:36px;font-size:11.5px;color:var(--ink3);text-align:center;line
       <ol style="padding-left:20px;margin:6px 0 14px">
         <li>打开本页，输入 2002 售后料号，点「开始查找」</li>
         <li>等进度走完（一般 40 秒 ~ 2 分钟），结果自动出来</li>
-        <li>绿色「名称一致」的就是可用替代料，点「复制」拿去用</li>
+        <li>表中列出的都是可替代料号（引用同一个硬件料号），中文名称仅供参考，点「复制」拿去用</li>
       </ol>
       <p style="margin:4px 0">客服<strong>不需要 PDM 权限，也不用装任何东西</strong>，所有操作都在维护人那台电脑上完成。</p>
 
@@ -305,7 +305,7 @@ var STEPS = [
   "读取结构，识别硬件料号",
   "搜索硬件料号，打开使用情况",
   "筛选 2002 / 2001 候选料号",
-  "逐个核对中文名称",
+  "汇总引用同一硬件的售后件",
   "汇总结果"
 ];
 var STEP_WEIGHT = [5, 15, 15, 20, 20, 20, 5];
@@ -429,7 +429,7 @@ function setBar(pct, cls){
 function stageToStep(stage){
   if (!stage) return 0;
   if (/完成|汇总/.test(stage)) return 6;
-  if (/核对|名称一致/.test(stage)) return 5;
+  if (/核对/.test(stage)) return 5;
   if (/筛出|候选|筛选/.test(stage)) return 4;
   if (/使用情况/.test(stage)) return 3;
   if (/硬件料号/.test(stage)) return 2;
@@ -457,7 +457,7 @@ function renderHwChoice(t){
   html += '<div class="alert i on">结构里找到 <b>' + (t.hw_options || []).length +
     '</b> 个硬件料号，请确认用哪个继续查找替代料。' +
     (t.ref_name ? '基准名称：<b>' + esc(t.ref_name) + '</b>。' : '') +
-    '一般选与您要找的售后件最相关的那个（例如「风机组件」对应「风机」）。</div>';
+    '请选择这个售后件实际使用的硬件件；名称不用于筛选替代料，只用于帮您辨认下阶件。</div>';
   html += '<div class="card">';
   (t.hw_options || []).forEach(function(o){
     // 从整行文本里提取版本和项目，帮助区分料号相似的下阶件
@@ -561,46 +561,31 @@ function renderResult(t){
     html += '</div>';
   }
 
-  // 替代料表 —— 展示全部候选，避免名称差异大的料号被漏掉
-  // （旧版只显示"名称一致/待确认"，把"名称不同"的隐藏，导致一字之差的替代料漏掉）
+  // 替代料表：同硬件料号即可替代；中文名称仅展示，不再按名称分级/过滤
   var cands = (t.candidates || []).slice();
   if (!cands.length && (t.matches || []).length) cands = t.matches.slice();
-  function _rank(c){ return c.match === true ? 0 : (c.match === false ? 2 : 1); }
-  cands.sort(function(a,b){ return _rank(a) - _rank(b); });
-  var okN  = cands.filter(function(c){ return c.match === true; }).length;
-  var midN = cands.filter(function(c){ return c.match !== true && c.match !== false; }).length;
-  var lowN = cands.filter(function(c){ return c.match === false; }).length;
+  cands.sort(function(a,b){ return String(a.code).localeCompare(String(b.code)); });
 
   if (cands.length){
     resCnt.style.display = "";
-    var cnt = [];
-    if (okN)  cnt.push(okN + " 个名称一致");
-    if (midN) cnt.push(midN + " 个待确认");
-    if (lowN) cnt.push(lowN + " 个名称不同·供参考");
-    resCnt.textContent = cnt.join(" · ");
+    resCnt.textContent = cands.length + " 个替代料";
     html += '<div class="card" style="padding:6px 8px 2px">';
-    html += '<table class="res-t"><thead><tr><th>料号</th><th>中文名称</th><th>匹配</th><th></th></tr></thead><tbody>';
+    html += '<table class="res-t"><thead><tr><th>料号</th><th>中文名称（仅供参考）</th><th>判定</th><th></th></tr></thead><tbody>';
     cands.forEach(function(c){
-      var badge = c.match === true
-        ? '<span class="badge y">✓ 名称一致</span>'
-        : (c.match === false
-            ? '<span class="badge n" title="名称与基准差异较大，可能一字之差，也可能无关，请人工判断">名称不同·供参考</span>'
-            : '<span class="badge q">待确认</span>');
+      var badge = '<span class="badge y">✓ 可替代</span>';
       html += '<tr><td class="c">' + esc(c.code) + '</td>'
            +  '<td class="n">' + (esc(c.name) || '<span class="mono-sm">未识别</span>') + '</td>'
            +  '<td>' + badge + '</td>'
            +  '<td style="text-align:right"><button class="copy-btn" data-copy="' + esc(c.code) + '">复制</button></td></tr>';
     });
     html += '</tbody></table></div>';
-    if (lowN){
-      html += '<div class="alert i on" style="margin:8px 0 2px">标为「名称不同·供参考」的料号与基准名称有差异（如「抹布盘」vs「抹布架」，可能只是命名差异），为避免漏料一律列出，请人工判断是否替代料。</div>';
-    }
+    html += '<div class="alert i on" style="margin:8px 0 2px">以上料号均引用同一个硬件料号，按业务规则都可作为替代料。中文名称可能因版本或命名习惯不同而不同，<b>不影响判定</b>。</div>';
   } else {
     html += '<div class="alert w on">没有找到 2002/2001 开头的替代料。可能是该硬件料号没有其它售后件引用，建议人工在 PDM 确认。</div>';
   }
 
   resBody.innerHTML = html;
-  $("#btnExport").style.display = (ms.length || qs.length) ? "" : "none";
+  $("#btnExport").style.display = cands.length ? "" : "none";
   resBody.querySelectorAll("[data-copy]").forEach(function(b){
     b.onclick = function(){ copyText(b.getAttribute("data-copy")); };
   });
@@ -807,11 +792,10 @@ function renderHist(){
 $("#btnExport").onclick = function(){
   var t = state.last;
   if (!t) return;
-  var rows = [["料号", "中文名称", "匹配", "硬件料号", "售后料号"]];
+  var rows = [["料号", "中文名称（仅供参考）", "判定", "硬件料号", "售后料号"]];
   var exp = (t.candidates || []).length ? (t.candidates || []) : (t.matches || []);
   exp.forEach(function(c){
-    var tag = c.match === true ? "名称一致" : (c.match === false ? "名称不同·供参考" : "待确认");
-    rows.push([c.code, c.name || "", tag, t.hw, t.code]);
+    rows.push([c.code, c.name || "", "可替代", t.hw, t.code]);
   });
   var csv = "\ufeff" + rows.map(function(r){
     return r.map(function(x){ return '"' + String(x).replace(/"/g, '""') + '"'; }).join(",");
