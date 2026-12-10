@@ -1,0 +1,19 @@
+# 本地账号配置，切勿上传
+config.json
+config.*.json
+!config.example.json
+
+# 运行时数据
+debug/
+logs/
+*.log
+*.pyc
+__pycache__/
+
+# 测试产物（保留测试脚本和 mock 页面）
+test/*.png
+test/*.txt
+test/task_*.json
+test/service.log
+
+# 浏览器配置不会放进仓库，位于 LOCALAPPDATA
