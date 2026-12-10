@@ -1,0 +1,6 @@
+{
+  "pdm_host": "pdm.example.com",
+  "pdm_base": "http://pdm.example.com",
+  "pdm_user": "你的PDM账号",
+  "pdm_pass": "你的PDM密码"
+}
