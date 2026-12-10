@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Windchill 结构网格结构复刻（用于解析验证）</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; margin: 0; background: #fff; }
+  /* Windchill 的列名放在隐藏 span 里，innerText 读不到，只有 textContent 有值 */
+  .hiddenHeader { display: none; }
+  .x-grid3 { position: relative; margin: 10px; border: 1px solid #99bbe8; }
+  .x-grid3-viewport { overflow: hidden; }
+  .x-grid3-header { background: #c3daf9; }
+  .x-grid3-header table { border-collapse: collapse; table-layout: fixed; width: 1200px; }
+  .x-grid3-hd { border-right: 1px solid #c0c0c0; padding: 3px; font-size: 12px; }
+  .x-grid3-row { border-bottom: 1px solid #ededed; }
+  .x-grid3-row table { border-collapse: collapse; table-layout: fixed; width: 1200px; }
+  .x-grid3-cell { border-right: 1px solid #f0f0f0; padding: 3px; font-size: 12px; height: 20px; }
+  .x-grid3-cell-inner { overflow: hidden; white-space: nowrap; }
+  .blank { height: 8px; }
+</style>
+</head>
+<body>
+<!-- 复刻真实「结构」页签网格：
+     16 列，第 0 列是勾选框（空），编号在第 6 列、名称在第 9 列，
+     数据行里大量空单元格（位号、查看信息等），必须占位否则列索引错位 -->
+<div class="x-grid3" id="bomGrid">
+  <div class="x-grid3-viewport">
+    <div class="x-grid3-header">
+      <div class="x-grid3-header-inner">
+        <div class="x-grid3-header-offset">
+          <table border="0" cellspacing="0" cellpadding="0">
+            <thead>
+              <tr class="x-grid3-hd-row">
+                <td class="x-grid3-hd x-grid3-cell x-grid3-td-checker">
+                  <div class="x-grid3-hd-inner x-grid3-hd-checker" ext:qtip="选择所有行"><div class="x-grid3-hd-checker">&nbsp;</div></div>
+                </td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 常规状况 排序"><span class="hiddenHeader">常规状况</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 更改状况 排序"><span class="hiddenHeader">更改状况</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 对象类型指示符 排序"><span class="hiddenHeader">对象类型指示符</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 格式图标 排序"><span class="hiddenHeader">格式图标</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 缩略图浏览 排序"><span class="hiddenHeader">缩略图浏览</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 编号 排序"><span class="hiddenHeader">编号</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 版本 排序"><span class="hiddenHeader">版本</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 上下文 排序"><span class="hiddenHeader">上下文</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 名称 排序"><span class="hiddenHeader">名称</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 位置 排序"><span class="hiddenHeader">位置</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 状态 排序"><span class="hiddenHeader">状态</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 查看信息 排序"><span class="hiddenHeader">查看信息</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 上次修改时间 排序"><span class="hiddenHeader">上次修改时间</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner" ext:qtip="按 创建时间 排序"><span class="hiddenHeader">创建时间</span></div></td>
+                <td class="x-grid3-hd"><div class="x-grid3-hd-inner">&nbsp;</div></td>
+              </tr>
+            </thead>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="x-grid3-scroller">
+      <div class="x-grid3-body">
+        <div class="x-grid3-row" id="row0"><table><tbody><tr>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">Part</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">20020100005421</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">B.2 (SKU)</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">W2312</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">售后水泵</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">正式发布</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">2025-09-11</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">2025-06-02</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+        </tr></tbody></table></div>
+
+        <div class="x-grid3-row" id="row1"><table><tbody><tr>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">Part</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">03040000000978</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">A.1 (SKU)</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">P2106</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">P2106 售后水泵组件 包材组件</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">正式发布</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">2025-08-01</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">2025-05-11</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+        </tr></tbody></table></div>
+
+        <div class="x-grid3-row" id="row2"><table><tbody><tr>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">Part</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">04070300000044</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">A.6 (SKU)</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">W2331</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">水泵M4-DC22V-155-175-3830</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">正式发布</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">2025-08-20</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">2025-07-03</div></td>
+          <td class="x-grid3-cell"><div class="x-grid3-cell-inner">&nbsp;</div></td>
+        </tr></tbody></table></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 详情页属性表（会和结构网格的表头行一起被 dom.rows() 看到，用于验证兜底定位不会串列） -->
+<table id="infoTable" style="margin:10px;border-collapse:collapse">
+  <tbody>
+    <tr><td>标识</td><td>首次使用项目编号</td><td>编号</td><td>位号</td><td>历史物料编码</td><td>状态</td><td>业务状态</td><td>采购属性</td><td>名称</td><td>中文描述</td><td>行号</td><td>版本</td><td>数量</td><td>单位</td><td>分类</td><td>上下文</td><td>优选等级</td><td>标准名称</td><td>标准名称</td></tr>
+    <tr><td>编号:</td><td>20020100005421</td><td>20020100005421</td></tr>
+    <tr><td>中文名称:</td><td>售后水泵</td><td>售后水泵</td></tr>
+  </tbody>
+</table>
+
+<!-- 模拟「快速链接」面板所在的 iframe：里面也有一个网格，验证跨 frame 合并 -->
+<iframe id="panel" style="width:400px;height:120px;border:0"
+        srcdoc="&lt;div class='x-grid3' style='width:380px;height:100px'&gt;
+          &lt;div class='x-grid3-header'&gt;&lt;table&gt;&lt;thead&gt;&lt;tr&gt;
+            &lt;td class='x-grid3-hd'&gt;&lt;div class='x-grid3-hd-inner'&gt;标题&lt;/div&gt;&lt;/td&gt;
+            &lt;td class='x-grid3-hd'&gt;&lt;div class='x-grid3-hd-inner'&gt;时间&lt;/div&gt;&lt;/td&gt;
+          &lt;/tr&gt;&lt;/thead&gt;&lt;/table&gt;&lt;/div&gt;
+          &lt;div class='x-grid3-row'&gt;&lt;table&gt;&lt;tbody&gt;&lt;tr&gt;
+            &lt;td class='x-grid3-cell'&gt;&lt;div class='x-grid3-cell-inner'&gt;最近访问的&lt;/div&gt;&lt;/td&gt;
+            &lt;td class='x-grid3-cell'&gt;&lt;div class='x-grid3-cell-inner'&gt;今天&lt;/div&gt;&lt;/td&gt;
+          &lt;/tr&gt;&lt;/tbody&gt;&lt;/table&gt;&lt;/div&gt;
+        &lt;/div&gt;"></iframe>
+</body>
+</html>
