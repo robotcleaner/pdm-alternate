@@ -16,4 +16,9 @@ test/*.txt
 test/task_*.json
 test/service.log
 
+# 隧道运行产物与下载的工具
+tools/*.log
+tools/share_link.txt
+tools/cloudflared.exe
+
 # 浏览器配置不会放进仓库，位于 LOCALAPPDATA
