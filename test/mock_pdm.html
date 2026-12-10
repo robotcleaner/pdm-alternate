@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>PDM 模拟页（仅用于自动化测试）</title>
+<style>
+body{font:13px/1.5 "Microsoft YaHei",sans-serif;margin:0;background:#f0f2f5;color:#222}
+.top{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#1b3a5c;color:#fff}
+.top input{width:280px;padding:6px 10px;border:0;border-radius:4px;font-size:13px}
+.top select{padding:6px;border-radius:4px;border:0}
+.sp{flex:1}
+.page{display:none;padding:14px 18px}
+.page.on{display:block}
+.crumb{color:#4a6fa5;font-size:12px;margin-bottom:6px}
+.title{font-size:16px;font-weight:700;margin-bottom:10px}
+.tabs{display:flex;gap:2px;border-bottom:2px solid #d6dce5;margin-bottom:10px}
+.tabs div{padding:7px 16px;cursor:pointer;border:1px solid transparent;border-bottom:0;font-size:13px}
+.tabs div.on{background:#fff;border-color:#d6dce5;font-weight:700;color:#1b3a5c;margin-bottom:-2px}
+table{width:100%;border-collapse:collapse;background:#fff;font-size:12.5px}
+th{background:#eef2f7;text-align:left;padding:7px 9px;font-weight:600;border-bottom:1px solid #d6dce5;white-space:nowrap}
+td{padding:6px 9px;border-bottom:1px solid #eef1f5}
+td.c{font-family:Consolas,monospace}
+a{color:#1b5fbf;cursor:pointer;text-decoration:none}
+a:hover{text-decoration:underline}
+.bar{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.bar .cnt{color:#6b7785;font-size:12px}
+.bar input{margin-left:auto;width:180px;padding:5px 9px;border:1px solid #c9d2de;border-radius:4px;font-size:12.5px}
+.tabpane{display:none}
+.tabpane.on{display:block}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <strong>PDM</strong>
+  <input id="gsearch" placeholder="搜索" autocomplete="off">
+  <select id="gtype"><option>所有类型</option><option>物料</option></select>
+  <div class="sp"></div>
+  <span style="font-size:12px">测试账号</span>
+</div>
+
+<!-- 列表页 -->
+<div class="page on" id="pgList">
+  <div class="crumb">产品 &gt; W2312 H12 Core &gt; 00_PartBOM &gt; 06_售后备件</div>
+  <div class="title" id="listTitle">搜索结果</div>
+  <table>
+    <thead><tr><th>编号</th><th>名称</th><th>版本</th><th>状态</th></tr></thead>
+    <tbody id="listBody"></tbody>
+  </table>
+</div>
+
+<!-- 详情页 -->
+<div class="page" id="pgDetail">
+  <div class="crumb">产品 &gt; W2312 H12 Core &gt; 00_PartBOM &gt; 06_售后备件</div>
+  <div class="title" id="dTitle">编号 20020100005421 名称 售后水泵</div>
+  <div class="tabs">
+    <div data-tab="info">详细信息</div>
+    <div data-tab="struct" class="on">结构</div>
+    <div data-tab="usage">使用情况</div>
+    <div data-tab="doc">文档</div>
+  </div>
+
+  <div class="tabpane" data-pane="info">
+    <table><tbody><tr><td>编号</td><td class="c" id="iCode"></td></tr>
+    <tr><td>名称</td><td id="iName"></td></tr></tbody></table>
+  </div>
+
+  <div class="tabpane on" data-pane="struct">
+    <div class="bar"><span class="cnt" id="bomCnt">共 3 个对象</span></div>
+    <table>
+      <thead><tr><th>层级</th><th>编号</th><th>名称</th><th>数量</th><th>单位</th></tr></thead>
+      <tbody id="bomBody"></tbody>
+    </table>
+  </div>
+
+  <div class="tabpane" data-pane="usage">
+    <div class="bar">
+      <span class="cnt" id="useCnt">共 6 个对象</span>
+      <input id="useFilter" placeholder="在表格中搜索">
+    </div>
+    <table>
+      <thead><tr><th>编号</th><th>名称</th><th>版本</th><th>状态</th></tr></thead>
+      <tbody id="useBody"></tbody>
+    </table>
+  </div>
+
+  <div class="tabpane" data-pane="doc">
+    <div style="padding:16px;color:#6b7785">暂无文档</div>
+  </div>
+</div>
+
+<script>
+/* ---- 模拟数据：结构与视频里的真实情况一致 ---- */
+var PARTS = {
+  "20020100005421": {
+    name: "售后水泵",
+    bom: [
+      { lvl: 0, code: "20020100005421", name: "售后水泵", qty: 1 },
+      { lvl: 1, code: "P2106",          name: "售后水泵组件 包材组件", qty: 1 },
+      { lvl: 1, code: "04070300000044", name: "水泵M4-DC22V", qty: 1 }
+    ],
+    usage: [
+      { code: "20020100005421", name: "售后水泵",  ver: "B.2", st: "已发布" },
+      { code: "20020100007812", name: "售后水泵",  ver: "A.1", st: "已发布" },
+      { code: "20020100009033", name: "售后水泵",  ver: "A.3", st: "已发布" },
+      { code: "20020100001177", name: "售后水泵组件", ver: "A.0", st: "已发布" },
+      { code: "20010100002255", name: "售后水泵",  ver: "C.1", st: "已发布" },
+      { code: "04070300000044", name: "水泵M4-DC22V", ver: "A.4", st: "已发布" }
+    ]
+  },
+  "04070300000044": {
+    name: "水泵M4-DC22V",
+    bom: [
+      { lvl: 0, code: "04070300000044", name: "水泵M4-DC22V", qty: 1 },
+      { lvl: 1, code: "04070300000051", name: "水泵转子", qty: 1 }
+    ],
+    usage: [
+      { code: "20020100005421", name: "售后水泵",   ver: "B.2", st: "已发布" },
+      { code: "20020100007812", name: "售后水泵",   ver: "A.1", st: "已发布" },
+      { code: "20020100009033", name: "售后水泵",   ver: "A.3", st: "已发布" },
+      { code: "20020100001177", name: "售后水泵组件", ver: "A.0", st: "已发布" },
+      { code: "20010100002255", name: "售后水泵",   ver: "C.1", st: "已发布" },
+      { code: "04070300000044", name: "水泵M4-DC22V", ver: "A.4", st: "已发布" }
+    ]
+  }
+};
+
+var cur = null;
+
+function $(s){ return document.querySelector(s); }
+
+/* 顶部搜索 */
+$("#gsearch").addEventListener("keydown", function(e){
+  if (e.key !== "Enter") return;
+  var kw = this.value.trim();
+  var rows = "";
+  Object.keys(PARTS).forEach(function(c){
+    if (c.indexOf(kw) === 0 || PARTS[c].name.indexOf(kw) >= 0) {
+      rows += '<tr><td class="c"><a data-code="' + c + '">' + c + '</a></td><td>'
+           + PARTS[c].name + '</td><td>A.1</td><td>已发布</td></tr>';
+    }
+  });
+  if (!rows) rows = '<tr><td colspan="4" style="color:#888">无匹配结果</td></tr>';
+  $("#listBody").innerHTML = rows;
+  $("#listTitle").textContent = "搜索结果：" + kw;
+  show("pgList");
+});
+
+/* 点开料号 */
+document.addEventListener("click", function(e){
+  var a = e.target.closest("a[data-code]");
+  if (a) { openPart(a.getAttribute("data-code")); return; }
+  var t = e.target.closest(".tabs div");
+  if (t) { switchTab(t.getAttribute("data-tab")); }
+});
+
+function show(id){
+  ["pgList","pgDetail"].forEach(function(x){ $("#"+x).classList.toggle("on", x===id); });
+}
+
+function openPart(code){
+  var p = PARTS[code];
+  if (!p) return;
+  cur = code;
+  $("#dTitle").textContent = "编号 " + code + " 名称 " + p.name;
+  $("#iCode").textContent = code;
+  $("#iName").textContent = p.name;
+
+  var h = "";
+  p.bom.forEach(function(r){
+    var pad = r.lvl ? "　".repeat(r.lvl) : "";
+    h += '<tr><td>' + r.lvl + '</td><td class="c">' + r.code + '</td><td>' + pad + r.name
+       + '</td><td>' + r.qty + '</td><td>个</td></tr>';
+  });
+  $("#bomBody").innerHTML = h;
+  $("#bomCnt").textContent = "共 " + p.bom.length + " 个对象";
+
+  renderUsage("");
+  $("#useFilter").value = "";
+  show("pgDetail");
+  switchTab("struct");
+}
+
+function renderUsage(kw){
+  var p = PARTS[cur];
+  if (!p) return;
+  var list = p.usage.filter(function(r){
+    return !kw || r.code.indexOf(kw) >= 0 || r.name.indexOf(kw) >= 0;
+  });
+  $("#useBody").innerHTML = list.map(function(r){
+    return '<tr><td class="c">' + r.code + '</td><td>' + r.name + '</td><td>' + r.ver
+         + '</td><td>' + r.st + '</td></tr>';
+  }).join("") || '<tr><td colspan="4" style="color:#888">无匹配结果</td></tr>';
+  $("#useCnt").textContent = "共 " + list.length + " 个对象";
+}
+
+$("#useFilter").addEventListener("input", function(){ renderUsage(this.value.trim()); });
+$("#useFilter").addEventListener("keydown", function(e){
+  if (e.key === "Enter") { renderUsage(this.value.trim()); }
+});
+
+function switchTab(name){
+  document.querySelectorAll(".tabs div").forEach(function(d){
+    d.classList.toggle("on", d.getAttribute("data-tab") === name);
+  });
+  document.querySelectorAll(".tabpane").forEach(function(p){
+    p.classList.toggle("on", p.getAttribute("data-pane") === name);
+  });
+}
+</script>
+</body>
+</html>
