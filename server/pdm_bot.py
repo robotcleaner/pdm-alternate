@@ -231,7 +231,10 @@ class Browser:
                 self.pw = sync_playwright().start()
             if self.browser is not None:
                 try:
-                    _ = self.browser.contexts
+                    if not self.browser.is_connected():
+                        self.browser = None
+                    else:
+                        _ = self.browser.contexts
                 except Exception:
                     self.browser = None
             if self.browser is None:
@@ -242,11 +245,14 @@ class Browser:
             # 自己开一个上下文，把 Basic 认证带上。
             # 注意：Playwright 1.6x 只有 new_context(http_credentials=...) 这个入口，
             # BrowserContext 上没有 set_http_credentials，附加到已有上下文是设不了凭据的。
-            if self.context is None:
+            # Edge 窗口/上下文被外部关闭后，self.context 会变成已失效对象。
+            # 必须在这里重建，否则后续任务一直报「自动化 Edge 已断开」。
+            if self.context is not None:
                 try:
                     _ = self.context.pages
                 except Exception:
                     self.context = None
+                    self.page = None
             if self.context is None:
                 kw = dict(ignore_https_errors=True,
                           viewport={"width": 1680, "height": 950})
