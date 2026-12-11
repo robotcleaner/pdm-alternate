@@ -13,6 +13,7 @@ PDM 售后替代料自动查找 —— 本地自动化服务
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import queue
@@ -29,9 +30,9 @@ import webbrowser
 from dataclasses import dataclass, field
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -551,10 +552,14 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 
 @app.middleware("http")
 async def access_guard(request, call_next):
-    """公网访问口令：第一次用 ?key= 打开页面，之后靠 cookie 复用。"""
+    """公网访问口令：?key= / cookie / MCP 自定义 Header 均可。"""
     if not ACCESS_KEY:
         return await call_next(request)
-    key = request.query_params.get("key") or request.cookies.get("pdm_key") or ""
+    key = (request.query_params.get("key")
+           or request.cookies.get("pdm_key")
+           or request.headers.get("x-pdm-token")
+           or request.headers.get("x-pdm-key")
+           or "")
     if key != ACCESS_KEY:
         return JSONResponse(
             {"error": "需要访问口令，请在链接后加 ?key=你的口令"}, status_code=401)
@@ -687,6 +692,144 @@ def api_shot():
         return call_in_worker(_run, timeout=45)
     except Exception as e:
         return JSONResponse({"error": str(e)[:300]}, status_code=500)
+
+
+# ---------------------------------------------------------------- MCP（飞书助手等 AI 客户端）
+MCP_TOOLS = [{
+    "name": "find_pdm_alternates",
+    "title": "PDM 售后替代料查询",
+    "description": (
+        "输入一个 2002/2001 售后料号，自动查 PDM 结构和使用情况，返回引用同一硬件料号的替代料。"
+        "如果查到多个硬件料号，工具会列出候选，请让用户确认后把 hw 参数设为其中一个料号重试。"
+    ),
+    "inputSchema": {
+        "type": "object",
+        "properties": {
+            "code": {"type": "string", "description": "2002/2001 售后料号"},
+            "hw": {"type": "string", "description": "可选：多硬件料号时，用户确认要使用的硬件料号"},
+        },
+        "required": ["code"],
+    },
+}]
+
+
+def _mcp_text(text: str, is_error: bool = False) -> dict:
+    return {"content": [{"type": "text", "text": text}], "isError": bool(is_error)}
+
+
+def mcp_lookup(code: str, hw: str = "") -> dict:
+    """同步执行一次查料，供 MCP tools/call 在后台线程里调用。"""
+    code = re.sub(r"[^0-9A-Za-z]", "", str(code or ""))
+    if len(code) < 8:
+        return _mcp_text("料号不合法，请输入 8 位以上的 2002/2001 售后料号。", True)
+
+    started = api_start({"code": code})
+    tid = str(started.get("id") or "")
+    chosen = False
+    deadline = time.time() + 300
+
+    while time.time() < deadline:
+        t = TASKS.get(tid)
+        if not t:
+            return _mcp_text("任务丢失，请重试。", True)
+
+        if t.status == "need_choice" and not chosen:
+            if hw:
+                try:
+                    api_choose({"id": tid, "hw": str(hw)})
+                except HTTPException as e:
+                    return _mcp_text(f"选择硬件料号失败：{e.detail}", True)
+                chosen = True
+                continue
+            opts = "；".join(
+                f"{o.get('code')}（{o.get('name') or '未命名'}）" for o in t.hw_options
+            ) or "（无候选）"
+            return _mcp_text(
+                f"料号 {code} 查到多个硬件料号，请让用户确认使用哪一个，然后把 hw 参数设为该料号重试。候选：{opts}"
+            )
+
+        if t.status == "done":
+            view = t.view()
+            rows = view.get("matches") or view.get("candidates") or []
+            lines = [
+                f"售后料号：{view.get('code') or code}",
+                f"名称：{view.get('ref_name') or '（未读到）'}",
+                f"实际检查的硬件料号：{view.get('hw') or '（未读到）'}",
+                f"替代料数量：{len(rows)}",
+            ]
+            if rows:
+                lines.append("替代料（均引用同一硬件料号，中文名称仅供参考）：")
+                for c in rows:
+                    lines.append(f"- {c.get('code')}  {c.get('name') or ''}".rstrip())
+            else:
+                lines.append("未找到引用同一硬件料号的替代料。")
+            return _mcp_text("\n".join(lines))
+
+        if t.status in ("error", "need_login"):
+            return _mcp_text(f"查找失败：{t.message or t.error or t.status}", True)
+
+        time.sleep(0.5)
+
+    return _mcp_text("查找超时，请稍后重试或让维护人检查 PDM 页面。", True)
+
+
+@app.api_route("/mcp", methods=["GET", "POST"])
+async def mcp_endpoint(request: Request):
+    """MCP Streamable HTTP 单端点：支持 initialize / tools/list / tools/call。"""
+    if request.method == "GET":
+        # 本服务不主动推 SSE 消息，按规范返回 405 即可。
+        return Response(status_code=405)
+
+    try:
+        body = await request.json()
+    except Exception:
+        return JSONResponse({"jsonrpc": "2.0", "id": None,
+                             "error": {"code": -32700, "message": "Parse error"}})
+
+    rid = body.get("id")
+    method = body.get("method")
+    params = body.get("params") or {}
+
+    def ok(result):
+        return JSONResponse({"jsonrpc": "2.0", "id": rid, "result": result})
+
+    def err(code, message):
+        return JSONResponse({"jsonrpc": "2.0", "id": rid,
+                             "error": {"code": code, "message": message}})
+
+    if method and method.startswith("notifications/"):
+        return Response(status_code=202)
+
+    if method == "initialize":
+        return ok({
+            "protocolVersion": params.get("protocolVersion") or "2025-06-18",
+            "capabilities": {"tools": {"listChanged": False}},
+            "serverInfo": {"name": "PDM 售后替代料查询", "version": "1.0.0"},
+        })
+
+    if method == "ping":
+        return ok({})
+
+    if method in ("resources/list", "prompts/list"):
+        return ok({"resources" if method.startswith("resources") else "prompts": []})
+
+    if method == "tools/list":
+        return ok({"tools": MCP_TOOLS})
+
+    if method == "tools/call":
+        name = params.get("name")
+        args = params.get("arguments") or {}
+        if name != "find_pdm_alternates":
+            return err(-32602, f"Unknown tool: {name}")
+        code = args.get("code") or args.get("料号") or args.get("sku") or ""
+        hw = args.get("hw") or args.get("硬件料号") or ""
+        try:
+            result = await asyncio.to_thread(mcp_lookup, str(code), str(hw))
+            return ok(result)
+        except Exception as e:
+            return ok(_mcp_text(f"查找失败：{str(e)[:300]}", True))
+
+    return err(-32601, f"Method not found: {method}")
 
 
 if os.path.exists(os.path.join(ROOT, "index.html")):
