@@ -24,7 +24,10 @@ LINK = TOOLS / "share_link.txt"
 TUNNEL_HOST = "47.77.229.61"
 TUNNEL_PORT = 8848
 TUNNEL_USER = "root"
-PUBLIC_BASE = f"http://{TUNNEL_HOST}:{TUNNEL_PORT}/"
+# 公网入口走服务器上的 Caddy 反向代理，自动 HTTPS；后端仍是 8848 SSH 隧道。
+PUBLIC_BASE = f"https://{TUNNEL_HOST}.nip.io/"
+# HTTP 直连 8848 作为备用（部分外地网络会拦截非 80/443 端口）。
+PUBLIC_HTTP_FALLBACK = f"http://{TUNNEL_HOST}:{TUNNEL_PORT}/"
 
 
 def access_key() -> str:
