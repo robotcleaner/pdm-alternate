@@ -23,6 +23,7 @@ import sys
 import threading
 import time
 import traceback
+import urllib.parse
 import urllib.request
 import webbrowser
 from dataclasses import dataclass, field
@@ -140,7 +141,12 @@ def port_in_use(p: int) -> bool:
 def is_our_instance(p: int) -> bool:
     """这个端口上跑的是不是本程序"""
     try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{p}/api/health", timeout=1.5) as r:
+        url = f"http://127.0.0.1:{p}/api/health"
+        # 配置访问口令后，健康检查同样受保护；不带 key 会拿到 401，
+        # 导致重复启动时误判成「端口被别的程序占用」。
+        if ACCESS_KEY:
+            url += "?key=" + urllib.parse.quote(ACCESS_KEY)
+        with urllib.request.urlopen(url, timeout=1.5) as r:
             d = json.loads(r.read().decode("utf-8", "ignore"))
         return d.get("ok") is True and "browser_ready" in d
     except Exception:
@@ -717,14 +723,16 @@ def main():
         print(f"[错误] {e}", flush=True)
         return
 
+    suffix = "?key=" + urllib.parse.quote(ACCESS_KEY) if ACCESS_KEY else ""
+
     if dup:
-        url = f"http://127.0.0.1:{port}/"
+        url = f"http://127.0.0.1:{port}/{suffix}"
         print("=" * 62, flush=True)
         print("  服务已经在运行 —— 这是正常的，不是故障。", flush=True)
         print("  本窗口不会提供服务，即将关闭；请让原来那个黑色窗口继续开着。", flush=True)
         print(f"  直接打开：  {url}", flush=True)
         for ip in lan_ips():
-            print(f"  同事访问：  http://{ip}:{port}/", flush=True)
+            print(f"  同事访问：  http://{ip}:{port}/{suffix}", flush=True)
         print("  只有需要重启时，才关掉原来那个黑色窗口再重新双击 启动.bat。", flush=True)
         print("=" * 62, flush=True)
         try:
@@ -742,9 +750,9 @@ def main():
 
     print("=" * 62, flush=True)
     print("  PDM 售后替代料自动查找 已启动", flush=True)
-    print(f"  本机打开：  http://127.0.0.1:{PORT}/", flush=True)
+    print(f"  本机打开：  http://127.0.0.1:{PORT}/{suffix.lstrip('/')}", flush=True)
     for ip in lan_ips():
-        print(f"  同事访问：  http://{ip}:{PORT}/", flush=True)
+        print(f"  同事访问：  http://{ip}:{PORT}/{suffix.lstrip('/')}", flush=True)
     print("  关闭本窗口即停止服务", flush=True)
     print("=" * 62, flush=True)
 
