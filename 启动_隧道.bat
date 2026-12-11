@@ -23,7 +23,7 @@ if exist "tools\share_link.txt" (
   type "tools\share_link.txt"
 ) else (
   echo [提示] 未能生成 share_link.txt，可用下面的基础地址加 ?key=口令 访问。
-  echo http://47.77.229.61:8848/
+  echo https://47.77.229.61.nip.io/
 )
 echo.
 echo Connecting tunnel... (this window must stay open)
