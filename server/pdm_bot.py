@@ -28,11 +28,12 @@ import urllib.parse
 import urllib.request
 import webbrowser
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,6 +67,9 @@ PDM_PASS = os.environ.get("PDM_PASS") or CFG.get("pdm_pass") or ""
 # 公网隧道访问口令：设置后，所有请求必须带 ?key=... 或已保存的 cookie。
 # 本地/内网同事也用带 key 的链接即可；config.json 不会上传 GitHub。
 ACCESS_KEY = os.environ.get("PDM_ACCESS_KEY") or CFG.get("access_key") or ""
+# 澳洲 RMA 系统账号：只保存在维护人本地 config.json，不上传仓库、不返回给前端。
+RMA_USER = os.environ.get("RMA_USER") or CFG.get("rma_user") or ""
+RMA_PASS = os.environ.get("RMA_PASS") or CFG.get("rma_pass") or ""
 # Edge 的「HTTPS 自动升级」会把 http 强制跳到 https，而 PDM 只开了 80，
 # 结果就是 ERR_BLOCKED_BY_CLIENT，必须关掉这几个特性
 EDGE_ARGS = ["--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,HttpsFirstModeV2"]
@@ -545,6 +549,52 @@ def worker():
                 log("worker:", traceback.format_exc()[:400])
 
 
+# ---------------------------------------------------------------- RMA 维修报告
+from rma_report import (  # noqa: E402
+    RmaClient, RmaError, build_report, parse_ticket,
+    render_html, render_pdf, save_feedback,
+)
+
+RMA_CLIENT = RmaClient(RMA_USER, RMA_PASS)
+RMA_DIR = os.path.join(ROOT, "data", "rma_reports")
+RMA_INDEX: dict[str, dict] = {}   # report_id -> {code, html, pdf, time}
+RMA_LOCK = threading.Lock()
+
+
+def rma_generate(code: str) -> dict:
+    """同步生成报告（RMA 是纯 API，不走 Playwright 浏览器队列）。"""
+    ticket = RMA_CLIENT.find_ticket(code)
+    facts = parse_ticket(ticket)
+    report = build_report(facts, RMA_CLIENT)
+    rid = f"{int(time.time() * 1000)}-{re.sub(r'[^0-9A-Za-z]', '', facts['code'])}"
+    os.makedirs(RMA_DIR, exist_ok=True)
+    html_path = os.path.join(RMA_DIR, rid + ".html")
+    pdf_path = os.path.join(RMA_DIR, rid + ".pdf")
+    with open(html_path, "w", encoding="utf-8") as f:
+        f.write(render_html(report))
+    render_pdf(report, Path(pdf_path))
+    with RMA_LOCK:
+        # 只保留最近 100 份，避免长期占用磁盘
+        if len(RMA_INDEX) > 100:
+            for old in sorted(RMA_INDEX, key=lambda k: RMA_INDEX[k]["time"])[:20]:
+                for p in (RMA_INDEX[old]["html"], RMA_INDEX[old]["pdf"]):
+                    try:
+                        os.remove(p)
+                    except OSError:
+                        pass
+                RMA_INDEX.pop(old, None)
+        RMA_INDEX[rid] = {
+            "code": facts["code"], "html": html_path, "pdf": pdf_path,
+            "time": time.time(), "service_center": facts["service_center"],
+            "model": facts["model"], "status": facts["status"],
+        }
+    return {"id": rid, "code": facts["code"], "model": facts["model"],
+            "status": facts["status"], "service_center": facts["service_center"],
+            "report_date": report["report_date"],
+            "fail_items": [c["module"] for c in report["checks"] if c["result"] == "FAIL"],
+            "parts": report["parts"]}
+
+
 # ---------------------------------------------------------------- API
 app = FastAPI(title="PDM 替代料自动化")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -591,7 +641,55 @@ def health():
         "urls": [f"http://{ip}:{PORT}/" for ip in lan_ips()],
         "pdm": PDM_HOME,
         "pdm_user": PDM_USER,
+        "rma_ready": bool(RMA_USER and RMA_PASS),
     }
+
+
+@app.get("/api/rma/health")
+def api_rma_health():
+    return {"ok": True, "configured": bool(RMA_USER and RMA_PASS)}
+
+
+@app.post("/api/rma/generate")
+def api_rma_generate(payload: dict):
+    code = re.sub(r"[^0-9A-Za-z]", "", str(payload.get("code", ""))).upper()
+    if not 6 <= len(code) <= 20:
+        raise HTTPException(400, "工单号不合法")
+    if not (RMA_USER and RMA_PASS):
+        raise HTTPException(400, "RMA 账号未配置，请在维护人电脑的 config.json 里填写 rma_user / rma_pass")
+    try:
+        return rma_generate(code)
+    except RmaError as e:
+        raise HTTPException(400, str(e))
+    except Exception as e:
+        log("RMA 生成失败:", traceback.format_exc()[:500])
+        raise HTTPException(500, f"生成报告失败：{str(e)[:200]}")
+
+
+@app.get("/api/rma/report/{rid}")
+def api_rma_report(rid: str, download: int = 0):
+    """HTML 预览（默认）/ PDF 下载（?download=1）。rid 只能来自本服务生成的白名单。"""
+    with RMA_LOCK:
+        item = RMA_INDEX.get(rid)
+    if not item:
+        raise HTTPException(404, "报告不存在或服务重启后已清除")
+    path = item["pdf"] if download else item["html"]
+    if not os.path.exists(path):
+        raise HTTPException(404, "报告文件已不存在")
+    media = "application/pdf" if download else "text/html; charset=utf-8"
+    headers = {"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
+    if download:
+        name = f"Repair_Report_{item['code']}.pdf"
+        headers["Content-Disposition"] = f'attachment; filename="{name}"'
+    return FileResponse(path, media_type=media, headers=headers, filename=None)
+
+
+@app.post("/api/rma/feedback")
+def api_rma_feedback(payload: dict):
+    try:
+        return {"ok": True, "feedback": save_feedback(payload)}
+    except RmaError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.post("/api/check_login")
@@ -846,7 +944,7 @@ if os.path.exists(os.path.join(ROOT, "index.html")):
         # 静态挂载点在根目录，默认会把 config.json / debug 截图 / 测试记录也暴露出去。
         # 这里只放行客服页面本身，其余源码和本地数据一律 404。
         BLOCKED = ("config.json", "config.", "server/", "test/", "debug/",
-                   "logs/", ".git/", "__pycache__/", ".pyc")
+                   "logs/", "data/", ".git/", "__pycache__/", ".pyc", "tunnel_key")
 
         async def get_response(self, path, scope):
             low = (path or "").replace("\\", "/").lower()
