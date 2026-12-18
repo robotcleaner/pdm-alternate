@@ -794,6 +794,11 @@ function start(){
 /* ============ 健康检查 ============ */
 function checkHealth(){
   fetch(API + "/api/health", { cache: "no-store" }).then(function(r){ return r.json(); }).then(function(h){
+    // 页面版本检查：缓存的旧页面会导致新功能（如 RMA 报告 tab）看不到
+    var meta = document.querySelector('meta[name="ui-ver"]');
+    if (meta && h.ui_tag && meta.content !== h.ui_tag){
+      showAlert(alertWarn, '<b>页面是缓存的旧版本。</b>请按 <b>Ctrl + F5</b> 强制刷新一次，即可看到最新功能。');
+    }
     state.connected = !!h.browser_ready;
     state.loginOk = !!h.login_ok;
     if (h.urls && h.urls.length) shareUrls = h.urls;
