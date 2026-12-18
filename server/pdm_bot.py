@@ -630,9 +630,17 @@ def health():
         ui_ver = str(int(os.path.getmtime(os.path.join(ROOT, "index.html"))))
     except Exception:
         pass
+    ui_tag = ""
+    try:
+        m = re.search(r'<meta\s+name=["\']ui-ver["\']\s+content=["\']([^"\']+)["\']',
+                      open(os.path.join(ROOT, "index.html"), encoding="utf-8").read())
+        ui_tag = m.group(1) if m else ""
+    except Exception:
+        pass
     return {
         "ok": True,
         "ui_ver": ui_ver,
+        "ui_tag": ui_tag,
         "browser_ready": BROWSER.ready,
         "login_ok": BROWSER.login_ok,
         "busy": BROWSER.busy,
