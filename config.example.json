@@ -2,5 +2,8 @@
   "pdm_host": "pdm.example.com",
   "pdm_base": "http://pdm.example.com",
   "pdm_user": "你的PDM账号",
-  "pdm_pass": "你的PDM密码"
+  "pdm_pass": "你的PDM密码",
+  "rma_user": "你的澳洲RMA账号",
+  "rma_pass": "你的澳洲RMA密码",
+  "access_key": "发给同事的访问口令"
 }

@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="ui-ver" content="20261210a">
+<meta name="ui-ver" content="20261218a">
 <!-- 前端版本标记：出现新功能时修改 content，页面检测到不一致会提示刷新 -->
 
-<title>售后替代料查找 · PDM 自动版</title>
+<title>售后服务工作台 · PDM 替代料 + RMA 维修报告</title>
 <style>
 :root{
   --bg:#f5f6f8; --panel:#fff; --line:#e4e7ec; --line2:#eef1f5;
@@ -152,6 +152,33 @@ td.n{color:var(--ink2)}
   border:1px dashed var(--line);border-radius:9px}
 
 footer{margin-top:36px;font-size:11.5px;color:var(--ink3);text-align:center;line-height:1.9}
+
+/* 功能切换 */
+.tabs{display:flex;gap:6px;background:#e9edf3;border-radius:11px;padding:4px;margin-bottom:16px}
+.tab{flex:1;border:0;background:transparent;color:var(--ink2);font:600 13.5px/1.4 inherit;
+  padding:9px 8px;border-radius:8px;cursor:pointer;transition:.15s}
+.tab:hover{color:var(--brand)}
+.tab.on{background:#fff;color:var(--brand-d);box-shadow:0 1px 4px rgba(16,24,40,.09)}
+.pane{display:none}
+.pane.on{display:block}
+
+/* RMA 报告 */
+.rma-frame{width:100%;height:620px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.rma-meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.rma-meta .chip{cursor:default}
+.rma-acts{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+.btn2{border:1px solid var(--line);background:#fff;border-radius:9px;padding:9px 15px;
+  font:600 13px/1.4 inherit;color:var(--ink2);cursor:pointer;text-decoration:none;display:inline-block}
+.btn2:hover{border-color:var(--brand);color:var(--brand);background:var(--brand-l)}
+.btn2.main{background:linear-gradient(160deg,#3d7bff,#2059e8);border-color:transparent;color:#fff}
+.btn2.main:hover{filter:brightness(1.06);color:#fff;background:linear-gradient(160deg,#3d7bff,#2059e8)}
+.fb-box{margin-top:18px;border:1px solid var(--line);border-radius:11px;padding:15px 17px;background:#fff}
+.fb-box h3{font-size:14px;margin:0 0 4px}
+.fb-box p{margin:0 0 11px;font-size:12px;color:var(--ink3)}
+.fb-box select,.fb-box textarea{width:100%;border:1.5px solid var(--line);border-radius:9px;
+  padding:10px 12px;font:14px/1.5 inherit;color:var(--ink);background:#fff;outline:none}
+.fb-box select:focus,.fb-box textarea:focus{border-color:var(--brand)}
+.fb-box textarea{min-height:92px;resize:vertical;margin:9px 0}
 @media(max-width:640px){
   .wrap{padding:16px 13px 50px}
   .row{flex-direction:column}
@@ -166,13 +193,19 @@ footer{margin-top:36px;font-size:11.5px;color:var(--ink3);text-align:center;line
   <header>
     <div class="logo">⚙</div>
     <div>
-      <h1>售后替代料查找</h1>
-      <div class="sub">输入 2002 售后料号，脚本自动在 PDM 里帮你找完</div>
+      <h1>售后服务工作台</h1>
+      <div class="sub">PDM 替代料自动查找 · 澳洲 RMA 维修报告自动生成</div>
     </div>
     <div class="spacer"></div>
     <button class="ghost" id="btnHelp">操作说明</button>
   </header>
 
+  <div class="tabs">
+    <button class="tab on" id="tabBtnPdm">替代料查找</button>
+    <button class="tab" id="tabBtnRma">RMA 维修报告</button>
+  </div>
+
+  <div class="pane on" id="panePdm">
   <!-- 环境状态 -->
   <div class="status" id="statusBar">
     <span class="dot" id="sDot"></span>
@@ -224,6 +257,57 @@ footer{margin-top:36px;font-size:11.5px;color:var(--ink3);text-align:center;line
   <footer>
     所有操作都在维护人电脑上通过已登录的 PDM 会话完成 · 账号密码仅在维护人电脑本地配置，不会上传到网页或仓库
   </footer>
+  </div><!-- /panePdm -->
+
+  <!-- RMA 维修报告 -->
+  <div class="pane" id="paneRma">
+    <div class="console">
+      <div class="lbl">RMA 工单号 <span class="tag">例如 R3DBMWWW12O</span></div>
+      <div class="row">
+        <input type="text" id="rmaCode" placeholder="R3DBMWWW12O" autocomplete="off" spellcheck="false">
+        <button class="primary" id="rmaGo">生成报告</button>
+      </div>
+      <div class="hint">脚本自动登录澳洲 RMA 系统，读取工单的检验记录、维修记录、配件消耗，按标准模板生成报告。</div>
+    </div>
+
+    <div class="alert e" id="rmaErr" style="margin-top:16px"></div>
+    <div class="alert w" id="rmaWarn" style="margin-top:16px"></div>
+
+    <div class="prog" id="rmaProg" style="margin-top:18px">
+      <div class="bar"><i id="rmaBar" style="width:35%"></i></div>
+      <div style="font-size:13px;color:var(--ink2)" id="rmaStage">正在登录 RMA 系统…</div>
+    </div>
+
+    <div class="res" id="rmaRes">
+      <div class="res-head">
+        <h2>维修报告已生成</h2>
+        <span class="cnt" id="rmaCnt" style="display:none"></span>
+      </div>
+      <div class="rma-meta" id="rmaMeta"></div>
+      <div class="rma-acts">
+        <a class="btn2 main" id="rmaDownload" href="#" download>下载 PDF</a>
+        <button class="btn2" id="rmaOpen">在新窗口打开预览</button>
+        <button class="btn2" id="rmaPrint">打印 / 另存为 PDF</button>
+      </div>
+      <iframe class="rma-frame" id="rmaFrame" title="维修报告预览" style="margin-top:14px"></iframe>
+
+      <div class="fb-box">
+        <h3>报告内容有错？提交修改建议</h3>
+        <p>建议会保存到维护人电脑本地，由维护人核对后修正模板规则，不会直接改动 RMA 工单。</p>
+        <select id="rmaFbSection">
+          <option>整份报告</option>
+          <option>1. Device &amp; Customer Information</option>
+          <option>2. Technical Inspection Checklist</option>
+          <option>3. Engineer Diagnosis &amp; Root Cause</option>
+          <option>4. Parts Replaced</option>
+          <option>5. Post-Repair Verification</option>
+          <option>配件名称 / 料号对应</option>
+        </select>
+        <textarea id="rmaFbText" placeholder="请写明哪一行错了、正确内容应该是什么。例如：20020100009118 的名称应为……"></textarea>
+        <button class="primary" id="rmaFbSend" style="padding:9px 18px">提交建议</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!-- 说明 -->
@@ -260,6 +344,15 @@ footer{margin-top:36px;font-size:11.5px;color:var(--ink3);text-align:center;line
       <p style="margin:4px 0"><b>提示未登录</b>：到自动化 Edge 窗口登录 PDM，再点状态条右边的「重新检测」。</p>
       <p style="margin:4px 0"><b>排队中</b>：脚本一次只跑一个料号，多人同时提交会排队，稍等即可。</p>
       <p style="margin:4px 0"><b>结果不对 / 失败</b>：PDM 页面改版会导致识别不到。点下面的「诊断」把信息发给维护人。</p>
+
+      <p style="margin-top:16px"><b style="color:#1b2130">RMA 维修报告怎么用</b></p>
+      <ol style="padding-left:20px;margin:6px 0 14px">
+        <li>切到「RMA 维修报告」，输入工单号（例如 <code>R3DBMWWW12O</code>），点「生成报告」</li>
+        <li>脚本自动登录澳洲 RMA 系统，读取检验、维修、配件记录并按模板生成</li>
+        <li>在页面下方直接预览；确认无误后点「下载 PDF」或「打印 / 另存为 PDF」</li>
+        <li>发现内容不对，在报告下方的修改建议框里写明错在哪里，提交给维护人</li>
+      </ol>
+      <p style="margin:4px 0">RMA 账号只保存在维护人电脑本地，客服无需 RMA 权限。</p>
 
       <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">
         <button class="ghost" id="btnDiag" style="padding:6px 12px">诊断（复制页面信息）</button>
@@ -854,6 +947,143 @@ $("#btnShot").onclick = function(){
     out.textContent = d.error ? ("失败：" + d.error) : ("已保存到：\n" + d.path + "\n当前页面：" + d.url);
   }).catch(function(e){ out.textContent = "失败：" + e.message; });
 };
+
+/* ============ RMA 维修报告 ============ */
+var rmaInput = $("#rmaCode"), rmaGo = $("#rmaGo");
+var panePdm = $("#panePdm"), paneRma = $("#paneRma");
+var rmaState = {rid: "", code: "", running: false, url: ""};
+
+function switchTab(which){
+  var isRma = which === "rma";
+  $("#tabBtnPdm").classList.toggle("on", !isRma);
+  $("#tabBtnRma").classList.toggle("on", isRma);
+  panePdm.classList.toggle("on", !isRma);
+  paneRma.classList.toggle("on", isRma);
+  try{ localStorage.setItem("pdm_last_tab", isRma ? "rma" : "pdm"); }catch(e){}
+  if (isRma && !rmaState.rid && !rmaState.running) rmaInput.focus();
+}
+$("#tabBtnPdm").onclick = function(){ switchTab("pdm"); };
+$("#tabBtnRma").onclick = function(){ switchTab("rma"); };
+
+function rmaFail(html){
+  rmaState.running = false;
+  rmaGo.disabled = false; rmaGo.textContent = "生成报告";
+  $("#rmaProg").classList.remove("on");
+  showAlert(alertErr, html);
+}
+
+function rmaStart(){
+  if (rmaState.running) return;
+  hideAlerts();
+  var code = (rmaInput.value || "").trim().toUpperCase();
+  if (!/^[A-Z0-9]{6,20}$/.test(code)){
+    rmaInput.classList.add("err");
+    toast("请输入有效的 RMA 工单号");
+    return;
+  }
+  rmaInput.classList.remove("err");
+  rmaState.running = true;
+  rmaState.rid = "";
+  rmaGo.disabled = true; rmaGo.textContent = "生成中…";
+  $("#rmaRes").classList.remove("on");
+  $("#rmaProg").classList.add("on");
+  $("#rmaStage").textContent = "正在登录 RMA 系统并读取工单…";
+  var bar = $("#rmaBar");
+  bar.style.width = "30%";
+  var timer = setInterval(function(){
+    var w = parseInt(bar.style.width || "30", 10);
+    if (w < 90) bar.style.width = (w + 6) + "%";
+  }, 1200);
+
+  fetch(API + "/api/rma/generate", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: code })
+  }).then(function(r){
+    return r.json().then(function(d){ return {ok: r.ok, data: d}; });
+  }).then(function(out){
+    clearInterval(timer);
+    if (!out.ok || out.data.id === undefined){
+      rmaFail("<b>生成失败：</b>" + esc(out.data.detail || out.data.error || "未知错误"));
+      return;
+    }
+    var d = out.data;
+    rmaState.running = false;
+    rmaState.rid = d.id;
+    rmaState.code = d.code;
+    rmaGo.disabled = false; rmaGo.textContent = "重新生成";
+    $("#rmaProg").classList.remove("on");
+
+    var fails = (d.fail_items || []);
+    var warn = fails.length
+      ? "判定为 FAIL 的模块：" + fails.join("、")
+      : "所有检查项均为 PASS";
+    $("#rmaCnt").textContent = (d.parts || []).length + " 个更换配件";
+    $("#rmaCnt").style.display = "inline";
+    $("#rmaMeta").innerHTML =
+      '<span class="chip">工单 ' + esc(d.code) + '</span>' +
+      '<span class="chip">' + esc(d.model || "") + '</span>' +
+      '<span class="chip">' + esc(d.status || "") + '</span>' +
+      '<span class="chip">' + esc(d.service_center || "") + '</span>' +
+      '<span class="chip">' + esc(warn) + '</span>';
+
+    var preview = API + "/api/rma/report/" + encodeURIComponent(d.id);
+    var pdf = preview + "?download=1";
+    rmaState.url = preview;
+    $("#rmaDownload").href = pdf;
+    $("#rmaFrame").src = preview;
+    $("#rmaRes").classList.add("on");
+    $("#rmaFbText").value = "";
+    setStatus("on", "RMA 报告已就绪");
+  }).catch(function(e){
+    clearInterval(timer);
+    rmaFail("<b>连不上生成服务。</b>请确认维护人电脑上的服务还在运行，然后重试。");
+  });
+}
+rmaGo.onclick = rmaStart;
+rmaInput.addEventListener("keydown", function(e){ if (e.key === "Enter"){ e.preventDefault(); rmaStart(); } });
+rmaInput.addEventListener("input", function(){ rmaInput.classList.remove("err"); });
+
+$("#rmaOpen").onclick = function(){
+  if (rmaState.url) window.open(rmaState.url, "_blank");
+};
+$("#rmaPrint").onclick = function(){
+  var f = $("#rmaFrame");
+  try{
+    f.contentWindow.focus();
+    f.contentWindow.print();
+  }catch(e){
+    if (rmaState.url) window.open(rmaState.url, "_blank");
+    toast("已在新窗口打开，请用浏览器菜单打印");
+  }
+};
+$("#rmaFbSend").onclick = function(){
+  var msg = ($("#rmaFbText").value || "").trim();
+  if (!msg){ toast("请先填写修改建议"); return; }
+  if (!rmaState.code){ toast("请先生成一份报告"); return; }
+  var btn = $("#rmaFbSend");
+  btn.disabled = true; btn.textContent = "提交中…";
+  fetch(API + "/api/rma/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      code: rmaState.code, report: rmaState.rid,
+      section: $("#rmaFbSection").value, message: msg
+    })
+  }).then(function(r){ return r.json(); }).then(function(d){
+    btn.disabled = false; btn.textContent = "提交建议";
+    if (d.ok){ $("#rmaFbText").value = ""; toast("已收到修改建议，谢谢"); }
+    else toast("提交失败，请稍后重试");
+  }).catch(function(){
+    btn.disabled = false; btn.textContent = "提交建议";
+    toast("提交失败，请稍后重试");
+  });
+};
+
+// 记住上次使用的标签（同一浏览器）
+try{
+  if (localStorage.getItem("pdm_last_tab") === "rma") switchTab("rma");
+}catch(e){}
 
 /* ============ 初始化 ============ */
 renderHist();

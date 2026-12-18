@@ -4,6 +4,7 @@ config.*.json
 !config.example.json
 
 # 运行时数据
+data/
 debug/
 logs/
 *.log
